@@ -1,0 +1,34 @@
+# XcodeGen の設定（GitHub Actions の Mac で、この設定から Xcode のプロジェクトを作る）
+name: PhoneLeash
+options:
+  bundleIdPrefix: com.kenji111w.phoneleash
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  PhoneLeash:
+    type: application
+    platform: iOS
+    sources: [iOS]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kenji111w.phoneleash
+        INFOPLIST_FILE: iOS/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - target: PhoneLeashWatch
+  PhoneLeashWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kenji111w.phoneleash.watchkitapp
+        INFOPLIST_FILE: Watch/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Watch/Watch.entitlements

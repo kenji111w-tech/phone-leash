@@ -1,0 +1,19 @@
+# GitHub の Mac で組み立てる。いまは署名なし（シミュレーター向け）で、組み上がるかの確認だけ。
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: XcodeGen を入れて、プロジェクトを作る
+        run: brew install xcodegen && xcodegen generate
+      - name: 組み立てる（署名なし・シミュレーター向け）
+        run: |
+          set -o pipefail
+          xcodebuild -project PhoneLeash.xcodeproj -scheme PhoneLeash -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -60

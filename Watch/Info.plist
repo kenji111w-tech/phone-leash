@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>ja</string>
+	<key>CFBundleDisplayName</key><string>置き忘れ防止</string>
+	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>WKApplication</key><true/>
+	<key>WKCompanionAppBundleIdentifier</key><string>com.kenji111w.phoneleash</string>
+	<key>WKBackgroundModes</key>
+	<array><string>workout-processing</string></array>
+	<key>NSHealthShareUsageDescription</key><string>見守り中にアプリを動かし続けるため、ワークアウトの仕組みを使います。</string>
+	<key>NSHealthUpdateUsageDescription</key><string>見守り中にアプリを動かし続けるため、ワークアウトの仕組みを使います（記録は保存しません）。</string>
+</dict>
+</plist>

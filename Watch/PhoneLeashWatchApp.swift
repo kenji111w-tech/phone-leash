@@ -1,126 +1,5 @@
 import SwiftUI
-import WatchKit
-import WatchConnectivity
-import HealthKit
-
-// Apple Watch 側：iPhone とつながっているかを数秒おきに確かめ、切れたら震わせる
-final class Leash: NSObject, ObservableObject, WCSessionDelegate, HKWorkoutSessionDelegate {
-    enum Status { case idle, connected, checking, lost }
-    @Published var status: Status = .idle
-    @Published var watching = false
-    @Published var failCount = 0
-    // 何回続けて切れたら知らせるか（5秒ごとに確認）
-    @Published var needFails: Int = (UserDefaults.standard.object(forKey: "needFails") as? Int) ?? 3 {
-        didSet { UserDefaults.standard.set(needFails, forKey: "needFails") }
-    }
-
-    private var timer: Timer?
-    private var buzzTimer: Timer?
-    private let health = HKHealthStore()
-    private var workout: HKWorkoutSession?
-
-    override init() {
-        super.init()
-        if WCSession.isSupported() {
-            WCSession.default.delegate = self
-            WCSession.default.activate()
-        }
-    }
-
-    // ---------- 見守りの開始・終了 ----------
-    func start() {
-        watching = true; failCount = 0; status = .checking
-        startWorkout()                                   // 画面を下ろしてもアプリを動かし続けるため
-        timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.check() }
-        check()
-        WKInterfaceDevice.current().play(.start)
-    }
-
-    func stop() {
-        watching = false; status = .idle
-        timer?.invalidate(); timer = nil
-        stopBuzz()
-        workout?.end(); workout = nil
-        WKInterfaceDevice.current().play(.stop)
-    }
-
-    // ---------- つながりの確認 ----------
-    private func check() {
-        guard watching else { return }
-        let s = WCSession.default
-        guard s.activationState == .activated, s.isReachable else { fail(); return }
-        // 念のため、iPhone に返事をもらって確かめる
-        s.sendMessage(["ping": Date().timeIntervalSince1970], replyHandler: { [weak self] _ in
-            DispatchQueue.main.async { self?.ok() }
-        }, errorHandler: { [weak self] _ in
-            DispatchQueue.main.async { self?.fail() }
-        })
-    }
-
-    private func ok() {
-        let wasLost = status == .lost
-        failCount = 0; status = .connected
-        if wasLost { stopBuzz(); WKInterfaceDevice.current().play(.success) }
-    }
-
-    private func fail() {
-        failCount += 1
-        if failCount >= needFails {
-            if status != .lost { status = .lost; startBuzz() }
-        } else if status != .lost {
-            status = .checking
-        }
-    }
-
-    // ---------- 震わせる ----------
-    private func startBuzz() {
-        buzz()
-        buzzTimer?.invalidate()
-        // 気づくまで、しばらく何度も震わせる（約1分）
-        var n = 0
-        buzzTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] t in
-            n += 1; self?.buzz(); if n >= 20 { t.invalidate() }
-        }
-    }
-    private func buzz() {
-        let d = WKInterfaceDevice.current()
-        d.play(.notification)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { d.play(.failure) }
-    }
-    func stopBuzz() { buzzTimer?.invalidate(); buzzTimer = nil }
-
-    // ---------- ワークアウト扱いで動かし続ける ----------
-    private func startWorkout() {
-        guard HKHealthStore.isHealthDataAvailable(), workout == nil else { return }
-        let type = HKObjectType.workoutType()
-        health.requestAuthorization(toShare: [type], read: []) { [weak self] _, _ in
-            DispatchQueue.main.async {
-                guard let self, self.watching, self.workout == nil else { return }
-                let conf = HKWorkoutConfiguration()
-                conf.activityType = .other
-                conf.locationType = .unknown
-                do {
-                    let w = try HKWorkoutSession(healthStore: self.health, configuration: conf)
-                    w.delegate = self
-                    w.startActivity(with: Date())
-                    self.workout = w
-                } catch { /* 動かし続けられなくても、画面を開いている間は見守る */ }
-            }
-        }
-    }
-    func workoutSession(_ s: HKWorkoutSession, didChangeTo to: HKWorkoutSessionState, from: HKWorkoutSessionState, date: Date) {}
-    func workoutSession(_ s: HKWorkoutSession, didFailWithError error: Error) {}
-
-    // ---------- WCSession ----------
-    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {}
-    func sessionReachabilityDidChange(_ session: WCSession) {
-        DispatchQueue.main.async {
-            guard self.watching else { return }
-            if session.isReachable { self.check() } else { self.fail() }
-        }
-    }
-}
+import MapKit
 
 struct ContentView: View {
     @EnvironmentObject var leash: Leash
@@ -129,7 +8,7 @@ struct ContentView: View {
         case .idle: return .gray
         case .connected: return .green
         case .checking: return .yellow
-        case .lost: return .red
+        case .lost: return leash.quietHere ? .orange : .red
         }
     }
     var label: String {
@@ -137,31 +16,102 @@ struct ContentView: View {
         case .idle: return "見守りは止まっています"
         case .connected: return "iPhone とつながっています"
         case .checking: return "確かめています…"
-        case .lost: return "iPhone から離れています！"
+        case .lost: return leash.quietHere ? "iPhone から離れています（鳴らさない場所）" : "iPhone から離れています！"
         }
     }
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                Image(systemName: leash.status == .lost ? "iphone.slash" : "iphone")
-                    .font(.system(size: 40)).foregroundStyle(color)
-                Text(label).font(.headline).multilineTextAlignment(.center).foregroundStyle(color)
-                if leash.watching {
-                    if leash.status == .lost {
-                        Button("止める（気づいた）") { leash.stopBuzz() }.tint(.red)
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 10) {
+                    Image(systemName: leash.status == .lost ? "iphone.slash" : "iphone")
+                        .font(.system(size: 40)).foregroundStyle(color)
+                    Text(label).font(.headline).multilineTextAlignment(.center).foregroundStyle(color)
+                    if leash.watching {
+                        if leash.status == .lost {
+                            Button("震えを止める") { leash.stopBuzz() }.tint(.red)
+                            if leash.lastPlace != nil {
+                                NavigationLink("最後につながっていた場所") { LastPlaceView() }
+                            }
+                            Text("iPhone を鳴らすには「デバイスを探す」アプリを開きます。").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Button("見守りを終える") { leash.stop() }
+                    } else {
+                        Button("見守りを始める") { leash.start() }.tint(.green)
                     }
-                    Button("見守りを終える") { leash.stop() }
-                } else {
-                    Button("見守りを始める") { leash.start() }.tint(.green)
+                    NavigationLink("鳴らさない場所") { PlacesView() }
+                    NavigationLink("設定") { SettingsView() }
+                    Text("見守り中は電池の減りが早くなります。").font(.footnote).foregroundStyle(.secondary)
                 }
-                Picker("知らせるまで", selection: $leash.needFails) {
-                    Text("約10秒").tag(2)
-                    Text("約15秒").tag(3)
-                    Text("約30秒").tag(6)
+            }
+            .navigationTitle("置き忘れ防止")
+        }
+    }
+}
+
+struct LastPlaceView: View {
+    @EnvironmentObject var leash: Leash
+    var body: some View {
+        if let p = leash.lastPlace {
+            VStack {
+                Map(initialPosition: .region(MKCoordinateRegion(center: p.coordinate, latitudinalMeters: 300, longitudinalMeters: 300))) {
+                    Marker("iPhone", systemImage: "iphone", coordinate: p.coordinate)
                 }
-                Text("見守り中は電池の減りが早くなります。").font(.footnote).foregroundStyle(.secondary)
+                if let t = leash.lastPlaceTime { Text(t.formatted(date: .omitted, time: .shortened) + " ごろ").font(.footnote) }
+            }
+        } else {
+            Text("場所が分かりません")
+        }
+    }
+}
+
+struct PlacesView: View {
+    @EnvironmentObject var leash: Leash
+    @State private var msg = ""
+    var body: some View {
+        List {
+            Section {
+                ForEach(["家", "職場", "その他"], id: \.self) { name in
+                    Button("いる場所を「\(name)」に登録") {
+                        msg = leash.addPlaceHere(name: name) ? "「\(name)」を登録しました" : "場所を調べています。少し待ってからもう一度押してください"
+                    }
+                }
+                if !msg.isEmpty { Text(msg).font(.footnote).foregroundStyle(.secondary) }
+            } footer: {
+                Text("登録した場所（半径200m）では、離れても震えません。")
+            }
+            Section("登録した場所") {
+                if leash.places.isEmpty { Text("まだありません").foregroundStyle(.secondary) }
+                ForEach(leash.places) { p in Text(p.name) }
+                    .onDelete { leash.places.remove(atOffsets: $0) }
             }
         }
+        .navigationTitle("鳴らさない場所")
+        .onAppear { leash.prepareLocation() }
+    }
+}
+
+struct SettingsView: View {
+    @EnvironmentObject var leash: Leash
+    var body: some View {
+        List {
+            Picker("知らせるまで", selection: $leash.needFails) {
+                Text("約10秒").tag(2)
+                Text("約15秒").tag(3)
+                Text("約30秒").tag(6)
+            }
+            Picker("震えの強さ", selection: $leash.strength) {
+                Text("弱め").tag(0)
+                Text("ふつう").tag(1)
+                Text("強め").tag(2)
+            }
+            Picker("震える長さ", selection: $leash.buzzSeconds) {
+                Text("30秒").tag(30)
+                Text("1分").tag(60)
+                Text("3分").tag(180)
+            }
+            Button("震えをためす") { leash.testBuzz() }
+        }
+        .navigationTitle("設定")
     }
 }
 
@@ -169,6 +119,9 @@ struct ContentView: View {
 struct PhoneLeashWatchApp: App {
     @StateObject private var leash = Leash()
     var body: some Scene {
-        WindowGroup { ContentView().environmentObject(leash) }
+        WindowGroup {
+            ContentView().environmentObject(leash)
+                .onOpenURL { url in if url.host == "start" { leash.start() } }   // 文字盤からたたいたとき
+        }
     }
 }

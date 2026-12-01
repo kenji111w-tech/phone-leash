@@ -7,14 +7,14 @@ options:
     watchOS: "10.0"
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_VERSION: "5.0"
 targets:
   PhoneLeash:
     type: application
     platform: iOS
-    sources: [iOS]
+    sources: [iOS, Shared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kenji111w.phoneleash
@@ -25,10 +25,23 @@ targets:
   PhoneLeashWatch:
     type: application
     platform: watchOS
-    sources: [Watch]
+    sources: [Watch, Shared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kenji111w.phoneleash.watchkitapp
         INFOPLIST_FILE: Watch/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Watch/Watch.entitlements
+    dependencies:
+      - target: PhoneLeashWidget
+  # 文字盤のコンプリケーション（見守り中かどうかを表示。たたくとアプリが開いて見守りを始める）
+  PhoneLeashWidget:
+    type: app-extension
+    platform: watchOS
+    sources: [WatchWidget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kenji111w.phoneleash.watchkitapp.widget
+        INFOPLIST_FILE: WatchWidget/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: WatchWidget/Widget.entitlements

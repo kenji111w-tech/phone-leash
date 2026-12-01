@@ -15,6 +15,9 @@
 	<key>WKCompanionAppBundleIdentifier</key><string>com.kenji111w.phoneleash</string>
 	<key>WKBackgroundModes</key>
 	<array><string>workout-processing</string></array>
+	<key>NSLocationWhenInUseUsageDescription</key><string>最後に iPhone とつながっていた場所を記録し、鳴らさない場所（家・職場）にいるかを調べるために使います。</string>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLSchemes</key><array><string>phoneleash</string></array></dict></array>
 	<key>NSHealthShareUsageDescription</key><string>見守り中にアプリを動かし続けるため、ワークアウトの仕組みを使います。</string>
 	<key>NSHealthUpdateUsageDescription</key><string>見守り中にアプリを動かし続けるため、ワークアウトの仕組みを使います（記録は保存しません）。</string>
 </dict>

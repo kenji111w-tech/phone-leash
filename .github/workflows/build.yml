@@ -11,9 +11,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: XcodeGen を入れて、プロジェクトを作る
         run: brew install xcodegen && xcodegen generate
-      - name: 組み立てる（署名なし・シミュレーター向け）
+      - name: Watch のアプリを組み立てる（署名なし・シミュレーター向け）
         run: |
-          set -o pipefail
+          xcodebuild -project PhoneLeash.xcodeproj -scheme PhoneLeashWatch -configuration Debug \
+            -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build > log.txt 2>&1 || r=$?; grep -E "error:|warning: .*swift|BUILD (SUCCEEDED|FAILED)" log.txt | head -80 || true; exit ${r:-0}
+      - name: iPhone のアプリ（Watch のアプリ入り）を組み立てる（署名なし・シミュレーター向け）
+        run: |
           xcodebuild -project PhoneLeash.xcodeproj -scheme PhoneLeash -configuration Debug \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -60
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > log.txt 2>&1 || r=$?; grep -E "error:|warning: .*swift|BUILD (SUCCEEDED|FAILED)" log.txt | head -80 || true; exit ${r:-0}
